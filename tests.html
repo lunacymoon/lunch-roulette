@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>午餐輪盤測試</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <style>
+    body { font-family: system-ui, "PingFang TC", "Noto Sans TC", sans-serif; max-width: 760px; margin: 2rem auto; padding: 0 1rem; line-height: 1.6; }
+    h1 { font-size: 1.5rem; }
+    #summary { font-weight: 700; font-size: 1.15rem; }
+    .pass { color: #15803d; }
+    .fail { color: #b91c1c; }
+    @media (prefers-color-scheme: dark) {
+      .pass { color: #4ade80; }
+      .fail { color: #f87171; }
+    }
+    ul { padding-left: 0; list-style: none; }
+    li { padding: .2rem 0; border-bottom: 1px solid color-mix(in srgb, currentColor 15%, transparent); }
+  </style>
+  <script type="module" src="js/tests.js"></script>
+</head>
+<body>
+  <h1>🧪 午餐輪盤：logic.js 單元測試</h1>
+  <p id="summary" role="status">執行中…</p>
+  <ul id="results"></ul>
+  <p><a href="./">← 回到轉盤</a></p>
+</body>
+</html>

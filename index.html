@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>今天吃什麼？午餐輪盤</title>
+  <meta name="description" content="選擇困難救星！轉一下輪盤，午餐就決定了。可自訂選項、權重、排除最近吃過，還能分享給朋友。">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#fff7ed">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1a1410">
+  <meta property="og:title" content="今天吃什麼？午餐輪盤">
+  <meta property="og:description" content="選擇困難救星！轉一下輪盤，午餐就決定了。">
+  <meta property="og:type" content="website">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/style.css">
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#options-panel">跳到選項設定</a>
+
+  <header class="site-header">
+    <h1><span aria-hidden="true">🍱</span> 今天吃什麼？</h1>
+    <p class="tagline">選擇困難救星・轉一下，午餐就決定了</p>
+  </header>
+
+  <main class="layout">
+    <section class="wheel-section" aria-labelledby="wheel-title">
+      <h2 id="wheel-title" class="visually-hidden">午餐輪盤</h2>
+      <div class="wheel-wrap" id="wheel-wrap">
+        <div class="pointer" id="pointer" aria-hidden="true"></div>
+        <canvas id="wheel" role="img" aria-label="午餐輪盤"></canvas>
+        <button id="spin-btn" class="spin-btn" type="button" aria-describedby="spin-hint">轉！</button>
+      </div>
+
+      <div class="result-card">
+        <p id="result" class="result" aria-live="polite" aria-atomic="true">按下「轉！」讓命運決定 🎲</p>
+        <div class="result-actions" id="result-actions" hidden>
+          <button id="accept-btn" class="btn primary" type="button">就吃這個！</button>
+          <button id="respin-btn" class="btn" type="button">再轉一次</button>
+        </div>
+      </div>
+      <p class="hint" id="spin-hint"></p>
+    </section>
+
+    <section class="panel" id="options-panel" aria-labelledby="options-title" tabindex="-1">
+      <fieldset class="bare" id="options-fieldset">
+        <div class="panel-head">
+          <h2 id="options-title">選項</h2>
+          <span class="count" id="option-count"></span>
+        </div>
+
+        <form id="add-form" class="add-form" autocomplete="off">
+          <label for="new-option" class="visually-hidden">新增選項（可用逗號一次新增多個）</label>
+          <input id="new-option" type="text" maxlength="200" placeholder="例如：滷肉飯、水餃" enterkeyhint="done">
+          <button class="btn primary" type="submit">新增</button>
+        </form>
+
+        <div class="presets" role="group" aria-labelledby="presets-label">
+          <span id="presets-label" class="label">懶人包</span>
+          <button type="button" class="chip" data-preset="便當">🍱 便當</button>
+          <button type="button" class="chip" data-preset="麵">🍜 麵</button>
+          <button type="button" class="chip" data-preset="火鍋">🍲 火鍋</button>
+          <button type="button" class="chip" data-preset="速食">🍔 速食</button>
+          <button type="button" class="chip" data-preset="早午餐">🥞 早午餐</button>
+        </div>
+
+        <ul id="option-list" class="option-list" aria-label="目前選項"></ul>
+        <p class="empty" id="option-empty" hidden>還沒有選項，新增幾個或套用懶人包吧！</p>
+
+        <div class="row">
+          <button id="share-btn" class="btn" type="button"><span aria-hidden="true">🔗</span> 分享轉盤連結</button>
+          <button id="clear-btn" class="btn ghost" type="button">清空選項</button>
+        </div>
+        <input id="share-fallback" class="share-fallback" type="text" readonly hidden aria-label="分享連結">
+      </fieldset>
+    </section>
+
+    <section class="panel" aria-labelledby="history-title">
+      <fieldset class="bare" id="history-fieldset">
+        <h2 id="history-title">最近吃過</h2>
+        <div class="settings">
+          <label class="switch">
+            <input type="checkbox" id="avoid-recent">
+            <span>排除最近吃過的</span>
+          </label>
+          <label class="inline-number">
+            最近
+            <input type="number" id="avoid-n" min="1" max="10" step="1" inputmode="numeric">
+            次
+          </label>
+        </div>
+        <ol id="history-list" class="history-list" aria-label="最近吃過紀錄（最新在前）"></ol>
+        <p class="empty" id="history-empty">還沒有紀錄。轉到喜歡的就按「就吃這個！」</p>
+        <div class="row">
+          <button id="clear-history" class="btn ghost" type="button">清除紀錄</button>
+        </div>
+      </fieldset>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <p>Made with <span aria-hidden="true">🧡</span><span class="visually-hidden">愛</span> in Taiwan ・ <a href="https://github.com/lunacymoon/lunch-roulette">原始碼 on GitHub</a></p>
+  </footer>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <canvas id="confetti" class="confetti" aria-hidden="true"></canvas>
+  <noscript><p class="noscript">這個小工具需要啟用 JavaScript 才能使用喔。</p></noscript>
+</body>
+</html>
