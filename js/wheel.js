@@ -27,9 +27,9 @@ function fitText(ctx, text, maxWidth) {
 
 /**
  * @param {HTMLCanvasElement} canvas
- * @param {{options: {name:string, weight:number}[], rotation:number, excluded:Set<number>, theme:Record<string,string>}} p
+ * @param {{options: {name:string, weight:number}[], rotation:number, excluded:Set<number>, theme:Record<string,string>, emptyLabel?:string}} p
  */
-export function drawWheel(canvas, { options, rotation, excluded, theme }) {
+export function drawWheel(canvas, { options, rotation, excluded, theme, emptyLabel = '' }) {
   const size = canvas.clientWidth;
   if (!size) return;
   const dpr = window.devicePixelRatio || 1;
@@ -61,7 +61,7 @@ export function drawWheel(canvas, { options, rotation, excluded, theme }) {
     ctx.font = `700 ${Math.max(14, size * 0.05)}px ${FONT}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('先新增選項吧！', c, c + r * 0.45);
+    if (emptyLabel) ctx.fillText(fitText(ctx, emptyLabel, r * 1.6), c, c + r * 0.45);
     return;
   }
 

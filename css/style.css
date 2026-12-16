@@ -108,6 +108,33 @@ button, input { font: inherit; color: inherit; }
 }
 .tagline { margin: .25rem 0 0; color: var(--muted); }
 
+.lang-switch {
+  display: flex;
+  justify-content: flex-end;
+  gap: .25rem;
+  max-width: 1080px;
+  margin: -1rem auto .5rem;
+}
+.lang-btn {
+  min-height: 36px;
+  min-width: 44px;
+  padding: .2rem .75rem;
+  border-radius: 999px;
+  border: 1.5px solid var(--border);
+  background: transparent;
+  color: var(--muted);
+  font-size: .9rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.lang-btn:hover { background: var(--accent-soft); }
+.lang-btn[aria-pressed="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-contrast);
+  cursor: default;
+}
+
 .site-footer {
   text-align: center;
   color: var(--muted);

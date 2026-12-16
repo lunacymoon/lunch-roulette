@@ -3,40 +3,48 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>今天吃什麼？午餐輪盤</title>
-  <meta name="description" content="選擇困難救星！轉一下輪盤，午餐就決定了。可自訂選項、權重、排除最近吃過，還能分享給朋友。">
+  <!-- 下列 head 文字是給爬蟲 / 無 JS 的後備值，必須與 js/i18n.js 的 zh-TW 字典一致（tests.html 會檢查）；
+       執行時會依語言改寫。 -->
+  <title data-i18n="metaTitle">今天吃什麼？午餐輪盤</title>
+  <meta name="description" data-i18n-attr="content:metaDescription" content="選擇困難救星！轉一下輪盤，午餐就決定了。可自訂選項、權重、排除最近吃過，還能分享給朋友。">
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#fff7ed">
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1a1410">
-  <meta property="og:title" content="今天吃什麼？午餐輪盤">
-  <meta property="og:description" content="選擇困難救星！轉一下輪盤，午餐就決定了。">
+  <meta property="og:title" data-i18n-attr="content:metaTitle" content="今天吃什麼？午餐輪盤">
+  <meta property="og:description" data-i18n-attr="content:ogDescription" content="選擇困難救星！轉一下輪盤，午餐就決定了。">
   <meta property="og:type" content="website">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="manifest" href="manifest.webmanifest">
   <link rel="stylesheet" href="css/style.css">
   <script type="module" src="js/app.js"></script>
 </head>
 <body>
-  <a class="skip-link" href="#options-panel">跳到選項設定</a>
+  <a class="skip-link" href="#options-panel" data-i18n="skipLink"></a>
 
   <header class="site-header">
-    <h1><span aria-hidden="true">🍱</span> 今天吃什麼？</h1>
-    <p class="tagline">選擇困難救星・轉一下，午餐就決定了</p>
+    <div class="lang-switch" role="group" data-i18n-attr="aria-label:langGroup">
+      <button type="button" class="lang-btn" data-lang="zh-TW" lang="zh-Hant-TW" aria-pressed="false" data-i18n="langNameZh"></button>
+      <button type="button" class="lang-btn" data-lang="en" lang="en" aria-pressed="false" data-i18n="langNameEn"></button>
+    </div>
+    <h1><span aria-hidden="true">🍱</span> <span data-i18n="heading"></span></h1>
+    <p class="tagline" data-i18n="tagline"></p>
   </header>
 
   <main class="layout">
     <section class="wheel-section" aria-labelledby="wheel-title">
-      <h2 id="wheel-title" class="visually-hidden">午餐輪盤</h2>
+      <h2 id="wheel-title" class="visually-hidden" data-i18n="wheelTitle"></h2>
       <div class="wheel-wrap" id="wheel-wrap">
         <div class="pointer" id="pointer" aria-hidden="true"></div>
-        <canvas id="wheel" role="img" aria-label="午餐輪盤"></canvas>
-        <button id="spin-btn" class="spin-btn" type="button" aria-describedby="spin-hint">轉！</button>
+        <canvas id="wheel" role="img" data-i18n-attr="aria-label:wheelTitle"></canvas>
+        <button id="spin-btn" class="spin-btn" type="button" aria-describedby="spin-hint" data-i18n="spin"></button>
       </div>
 
       <div class="result-card">
-        <p id="result" class="result" aria-live="polite" aria-atomic="true">按下「轉！」讓命運決定 🎲</p>
+        <p id="result" class="result" aria-live="polite" aria-atomic="true"></p>
         <div class="result-actions" id="result-actions" hidden>
-          <button id="accept-btn" class="btn primary" type="button">就吃這個！</button>
-          <button id="respin-btn" class="btn" type="button">再轉一次</button>
+          <button id="accept-btn" class="btn primary" type="button" data-i18n="accept"></button>
+          <button id="respin-btn" class="btn" type="button" data-i18n="respin"></button>
         </div>
       </div>
       <p class="hint" id="spin-hint"></p>
@@ -45,65 +53,65 @@
     <section class="panel" id="options-panel" aria-labelledby="options-title" tabindex="-1">
       <fieldset class="bare" id="options-fieldset">
         <div class="panel-head">
-          <h2 id="options-title">選項</h2>
+          <h2 id="options-title" data-i18n="optionsTitle"></h2>
           <span class="count" id="option-count"></span>
         </div>
 
         <form id="add-form" class="add-form" autocomplete="off">
-          <label for="new-option" class="visually-hidden">新增選項（可用逗號一次新增多個）</label>
-          <input id="new-option" type="text" maxlength="200" placeholder="例如：滷肉飯、水餃" enterkeyhint="done">
-          <button class="btn primary" type="submit">新增</button>
+          <label for="new-option" class="visually-hidden" data-i18n="addLabel"></label>
+          <input id="new-option" type="text" maxlength="200" data-i18n-attr="placeholder:addPlaceholder" enterkeyhint="done">
+          <button class="btn primary" type="submit" data-i18n="add"></button>
         </form>
 
         <div class="presets" role="group" aria-labelledby="presets-label">
-          <span id="presets-label" class="label">懶人包</span>
-          <button type="button" class="chip" data-preset="便當">🍱 便當</button>
-          <button type="button" class="chip" data-preset="麵">🍜 麵</button>
-          <button type="button" class="chip" data-preset="火鍋">🍲 火鍋</button>
-          <button type="button" class="chip" data-preset="速食">🍔 速食</button>
-          <button type="button" class="chip" data-preset="早午餐">🥞 早午餐</button>
+          <span id="presets-label" class="label" data-i18n="presetsLabel"></span>
+          <button type="button" class="chip" data-preset="bento"><span aria-hidden="true">🍱</span> <span data-i18n="presetBento"></span></button>
+          <button type="button" class="chip" data-preset="noodles"><span aria-hidden="true">🍜</span> <span data-i18n="presetNoodles"></span></button>
+          <button type="button" class="chip" data-preset="hotpot"><span aria-hidden="true">🍲</span> <span data-i18n="presetHotpot"></span></button>
+          <button type="button" class="chip" data-preset="fastfood"><span aria-hidden="true">🍔</span> <span data-i18n="presetFastfood"></span></button>
+          <button type="button" class="chip" data-preset="brunch"><span aria-hidden="true">🥞</span> <span data-i18n="presetBrunch"></span></button>
         </div>
 
-        <ul id="option-list" class="option-list" aria-label="目前選項"></ul>
-        <p class="empty" id="option-empty" hidden>還沒有選項，新增幾個或套用懶人包吧！</p>
+        <ul id="option-list" class="option-list" data-i18n-attr="aria-label:optionListLabel"></ul>
+        <p class="empty" id="option-empty" hidden data-i18n="optionsEmpty"></p>
 
         <div class="row">
-          <button id="share-btn" class="btn" type="button"><span aria-hidden="true">🔗</span> 分享轉盤連結</button>
-          <button id="clear-btn" class="btn ghost" type="button">清空選項</button>
+          <button id="share-btn" class="btn" type="button"><span aria-hidden="true">🔗</span> <span data-i18n="share"></span></button>
+          <button id="clear-btn" class="btn ghost" type="button" data-i18n="clearOptions"></button>
         </div>
-        <input id="share-fallback" class="share-fallback" type="text" readonly hidden aria-label="分享連結">
+        <input id="share-fallback" class="share-fallback" type="text" readonly hidden data-i18n-attr="aria-label:shareFallbackLabel">
       </fieldset>
     </section>
 
     <section class="panel" aria-labelledby="history-title">
       <fieldset class="bare" id="history-fieldset">
-        <h2 id="history-title">最近吃過</h2>
+        <h2 id="history-title" data-i18n="historyTitle"></h2>
         <div class="settings">
           <label class="switch">
             <input type="checkbox" id="avoid-recent">
-            <span>排除最近吃過的</span>
+            <span data-i18n="avoidRecent"></span>
           </label>
           <label class="inline-number">
-            最近
+            <span data-i18n="avoidNBefore"></span>
             <input type="number" id="avoid-n" min="1" max="10" step="1" inputmode="numeric">
-            次
+            <span data-i18n="avoidNAfter"></span>
           </label>
         </div>
-        <ol id="history-list" class="history-list" aria-label="最近吃過紀錄（最新在前）"></ol>
-        <p class="empty" id="history-empty">還沒有紀錄。轉到喜歡的就按「就吃這個！」</p>
+        <ol id="history-list" class="history-list" data-i18n-attr="aria-label:historyListLabel"></ol>
+        <p class="empty" id="history-empty" data-i18n="historyEmpty"></p>
         <div class="row">
-          <button id="clear-history" class="btn ghost" type="button">清除紀錄</button>
+          <button id="clear-history" class="btn ghost" type="button" data-i18n="clearHistory"></button>
         </div>
       </fieldset>
     </section>
   </main>
 
   <footer class="site-footer">
-    <p>Made with <span aria-hidden="true">🧡</span><span class="visually-hidden">愛</span> in Taiwan ・ <a href="https://github.com/lunacymoon/lunch-roulette">原始碼 on GitHub</a></p>
+    <p><span data-i18n="footerMadeWith"></span> <span aria-hidden="true">🧡</span><span class="visually-hidden" data-i18n="footerLove"></span> <span data-i18n="footerInTaiwan"></span> ・ <a href="https://github.com/lunacymoon/lunch-roulette" data-i18n="footerSource"></a></p>
   </footer>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <canvas id="confetti" class="confetti" aria-hidden="true"></canvas>
-  <noscript><p class="noscript">這個小工具需要啟用 JavaScript 才能使用喔。</p></noscript>
+  <noscript><p class="noscript" lang="zh-Hant-TW">這個小工具需要啟用 JavaScript 才能使用喔。</p><p class="noscript" lang="en">This app needs JavaScript to run.</p></noscript>
 </body>
 </html>

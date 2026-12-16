@@ -1,14 +1,23 @@
 // 瀏覽器內的迷你測試（不需 Node）。開啟 tests.html 即可執行。
 import * as L from './logic.js';
+import * as I from './i18n.js';
 
 const results = [];
+const queue = [];
 
+/** 登記測試；fn 可以是 async。全部登記完後依序執行。 */
 function test(name, fn) {
-  try {
-    fn();
-    results.push({ name, ok: true });
-  } catch (e) {
-    results.push({ name, ok: false, err: e && e.message ? e.message : String(e) });
+  queue.push({ name, fn });
+}
+
+async function runAll() {
+  for (const { name, fn } of queue) {
+    try {
+      await fn();
+      results.push({ name, ok: true });
+    } catch (e) {
+      results.push({ name, ok: false, err: e && e.message ? e.message : String(e) });
+    }
   }
 }
 function eq(actual, expected, msg = '') {
@@ -203,7 +212,294 @@ test('easeOutQuart：端點與單調遞增', () => {
   }
 });
 
+/* ---------- i18n：字典 ---------- */
+
+test('i18n：每個字典鍵在兩種語言都存在', () => {
+  eq(I.LANGS.slice().sort(), Object.keys(I.DICT).sort(), 'LANGS 與 DICT 語言');
+  const all = new Set(I.LANGS.flatMap((lang) => Object.keys(I.DICT[lang])));
+  for (const lang of I.LANGS) {
+    const missing = [...all].filter((k) => !(k in I.DICT[lang]));
+    eq(missing, [], `${lang} 缺少的鍵：`);
+  }
+});
+
+test('i18n：字典值非空，單複數物件都有 other', () => {
+  for (const lang of I.LANGS) {
+    for (const [k, v] of Object.entries(I.DICT[lang])) {
+      if (typeof v === 'object') {
+        ok(typeof v.other === 'string' && v.other.trim(), `${lang}.${k} 缺少 other`);
+        for (const x of Object.values(v)) ok(typeof x === 'string' && x.trim(), `${lang}.${k} 有空值`);
+      } else {
+        ok(typeof v === 'string' && v.trim(), `${lang}.${k} 是空字串`);
+      }
+    }
+  }
+});
+
+test('i18n：兩種語言的佔位符一致', () => {
+  for (const k of Object.keys(I.DICT['zh-TW'])) {
+    eq(I.placeholders(I.DICT.en[k]), I.placeholders(I.DICT['zh-TW'][k]), `${k}：`);
+  }
+});
+
+test('i18n：程式用到的鍵都在字典裡', () => {
+  const keys = [...I.CHEER_KEYS, ...Object.values(I.PRESET_LABEL_KEY)];
+  for (const k of keys) for (const lang of I.LANGS) ok(k in I.DICT[lang], `${lang} 缺少 ${k}`);
+  eq(Object.keys(I.PRESET_LABEL_KEY).sort(), I.PRESET_IDS.slice().sort());
+});
+
+test('translate：代入參數、單複數、找不到時的後備', () => {
+  eq(I.translate('zh-TW', 'toastRemoved', { name: '拉麵' }), '已刪除「拉麵」');
+  eq(I.translate('en', 'toastRemoved', { name: 'Ramen' }), 'Removed “Ramen”');
+  eq(I.translate('en', 'hintExcluded', { n: 1 }), 'Skipping 1 recently eaten option.');
+  eq(I.translate('en', 'hintExcluded', { n: 3 }), 'Skipping 3 recently eaten options.');
+  eq(I.translate('zh-TW', 'hintExcluded', { n: 1 }), '已排除最近吃過的 1 個選項。');
+  eq(I.translate('en', 'toastDuplicate', { name: '$& {n}' }), '“$& {n}” is already on the list', '特殊字元不應被解讀：');
+  eq(I.translate('fr', 'spin'), 'Spin!', '不支援的語言退回英文：');
+  eq(I.translate('en', 'no-such-key'), 'no-such-key');
+  eq(I.translate('en', 'toastRemoved'), 'Removed “{name}”', '缺參數時保留佔位符：');
+});
+
+/* ---------- i18n：語言偵測 ---------- */
+
+test('normalizeLang：各種寫法', () => {
+  eq(I.normalizeLang('zh'), 'zh-TW');
+  eq(I.normalizeLang('ZH-tw'), 'zh-TW');
+  eq(I.normalizeLang('zh-Hant-TW'), 'zh-TW');
+  eq(I.normalizeLang('zh_CN'), 'zh-TW');
+  eq(I.normalizeLang('en'), 'en');
+  eq(I.normalizeLang('en-GB'), 'en');
+  eq(I.normalizeLang('fr'), null);
+  eq(I.normalizeLang(''), null);
+  eq(I.normalizeLang(null), null);
+  eq(I.normalizeLang('zhx'), null);
+});
+
+test('detectLang：?lang= > localStorage > navigator.language', () => {
+  eq(I.detectLang({ search: '?lang=en', stored: 'zh-TW', navigatorLanguage: 'zh-TW' }), 'en');
+  eq(I.detectLang({ search: '?x=1&lang=zh', stored: 'en', navigatorLanguage: 'en-US' }), 'zh-TW');
+  eq(I.detectLang({ search: '', stored: 'zh-TW', navigatorLanguage: 'en-US' }), 'zh-TW');
+  eq(I.detectLang({ search: '', stored: 'en', navigatorLanguage: 'zh-TW' }), 'en');
+  eq(I.detectLang({ search: '?lang=xx', stored: 'en', navigatorLanguage: 'zh-TW' }), 'en', '無效參數被忽略：');
+  eq(I.detectLang({ search: '', stored: 'klingon', navigatorLanguage: 'zh-HK' }), 'zh-TW', '無效儲存值被忽略：');
+  eq(I.detectLang({ navigatorLanguage: 'zh' }), 'zh-TW');
+  eq(I.detectLang({ navigatorLanguage: 'zh-CN' }), 'zh-TW');
+  eq(I.detectLang({ navigatorLanguage: 'en-US' }), 'en');
+  eq(I.detectLang({ navigatorLanguage: 'ja-JP' }), 'en');
+  eq(I.detectLang({ navigatorLanguage: '' }), 'en');
+  eq(I.detectLang(), 'en');
+});
+
+/* ---------- i18n：內建清單 ---------- */
+
+test('內建清單：兩種語言的清單 id 與長度一致', () => {
+  const ids = Object.keys(I.BUILTIN_LISTS['zh-TW']).sort();
+  eq(Object.keys(I.BUILTIN_LISTS.en).sort(), ids);
+  eq(ids, ['default', ...I.PRESET_IDS].sort());
+  for (const id of ids) eq(I.BUILTIN_LISTS.en[id].length, I.BUILTIN_LISTS['zh-TW'][id].length, `${id} 長度：`);
+});
+
+test('內建清單：名稱經 sanitize 後不變（長度、字元合法、無重複）', () => {
+  for (const lang of I.LANGS) {
+    for (const [id, list] of Object.entries(I.BUILTIN_LISTS[lang])) {
+      eq(L.sanitizeOptions(list).map((o) => o.name), list, `${lang}.${id}：`);
+    }
+  }
+});
+
+test('內建清單：同一個名稱在各清單翻譯一致（雙向）', () => {
+  const [a, b] = I.LANGS;
+  for (const [from, to] of [[a, b], [b, a]]) {
+    const map = new Map();
+    for (const id of Object.keys(I.BUILTIN_LISTS[from])) {
+      I.BUILTIN_LISTS[from][id].forEach((name, i) => {
+        const tr = I.BUILTIN_LISTS[to][id][i];
+        ok(!map.has(name) || map.get(name) === tr, `${from}「${name}」有兩種翻譯：${map.get(name)} / ${tr}`);
+        map.set(name, tr);
+        eq(I.translateBuiltinName(name, to), tr);
+        eq(I.translateBuiltinName(tr, from), name, '來回翻譯：');
+      });
+    }
+  }
+});
+
+test('translateBuiltinList：只翻譯沒被改過的內建清單', () => {
+  const zh = I.BUILTIN_LISTS['zh-TW'];
+  const en = I.BUILTIN_LISTS.en;
+  eq(I.translateBuiltinList(zh.default, 'en'), en.default);
+  eq(I.translateBuiltinList(en.default, 'zh-TW'), zh.default);
+  eq(I.translateBuiltinList(en.brunch, 'zh-TW'), zh.brunch);
+  eq(I.translateBuiltinList(zh.noodles, 'zh-TW'), zh.noodles, '同語言：');
+  eq(I.translateBuiltinList([...zh.default, '我家巷口麵店'], 'en'), null, '使用者加過選項：');
+  eq(I.translateBuiltinList(zh.default.slice(1), 'en'), null, '使用者刪過選項：');
+  eq(I.translateBuiltinList(['Tacos', '拉麵'], 'en'), null, '使用者自己輸入的：');
+  eq(I.translateBuiltinList([], 'en'), null);
+  eq(I.translateBuiltinName('我家巷口麵店', 'en'), '我家巷口麵店', '非內建名稱原樣保留：');
+  // 不修改原陣列
+  const before = JSON.stringify(I.BUILTIN_LISTS);
+  I.translateBuiltinList(zh.default, 'en').push('x');
+  eq(JSON.stringify(I.BUILTIN_LISTS), before);
+});
+
+test('分享連結跨語言：中英文名稱都能原樣往返', () => {
+  for (const lang of I.LANGS) {
+    const list = L.sanitizeOptions(I.BUILTIN_LISTS[lang].default).map((o, i) => ({ ...o, weight: (i % 5) + 1 }));
+    eq(L.hashToOptions(L.optionsToHash(list)), list, `${lang}：`);
+  }
+  const mixed = opts(['牛肉麵', 2], ['Tacos & “salsa”', 1], ['Café ☕', 3]);
+  eq(L.hashToOptions(L.optionsToHash(mixed)), mixed);
+});
+
+/* ---------- index.html：沒有寫死的文字 ---------- */
+
+async function fetchIndex() {
+  const res = await fetch('index.html', { cache: 'no-store' });
+  ok(res.ok, `無法載入 index.html（${res.status}）`);
+  return new DOMParser().parseFromString(await res.text(), 'text/html');
+}
+
+test('index.html：data-i18n 用到的鍵都在字典裡', async () => {
+  const doc = await fetchIndex();
+  const used = [];
+  doc.querySelectorAll('[data-i18n]').forEach((el) => used.push(el.dataset.i18n));
+  doc.querySelectorAll('[data-i18n-attr]').forEach((el) => {
+    for (const pair of el.dataset.i18nAttr.split(';')) used.push(pair.split(':')[1].trim());
+  });
+  ok(used.length > 30, `data-i18n 太少（${used.length}）`);
+  for (const k of used) for (const lang of I.LANGS) ok(k in I.DICT[lang], `${lang} 缺少 ${k}`);
+});
+
+test('index.html：<body> 裡沒有寫死的文字或 aria-label', async () => {
+  const doc = await fetchIndex();
+  const offenders = [];
+  const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT);
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    if (n.parentElement.closest('noscript, script, [data-i18n]')) continue;
+    // 只有空白、emoji、標點（例如「・」）可以寫死；任何字母都要走字典
+    if (/\p{L}/u.test(n.textContent)) offenders.push(n.textContent.trim());
+  }
+  doc.body.querySelectorAll('[aria-label], [placeholder], [title], [alt]').forEach((el) => {
+    offenders.push(`<${el.tagName.toLowerCase()} id="${el.id}"> 有寫死的屬性`);
+  });
+  eq(offenders, []);
+});
+
+test('index.html：<head> 的後備文字與 zh-TW 字典一致', async () => {
+  const doc = await fetchIndex();
+  const zh = I.DICT['zh-TW'];
+  eq(doc.querySelector('title').textContent, zh.metaTitle);
+  doc.head.querySelectorAll('[data-i18n-attr]').forEach((el) => {
+    const key = el.dataset.i18nAttr.split(':')[1];
+    eq(el.getAttribute('content'), zh[key], `${key}：`);
+  });
+});
+
+/* ---------- 整合測試：在 iframe 中切換語言 ---------- */
+
+function loadFrame(frame, src) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(`載入 ${src} 逾時`)), 8000);
+    frame.onload = () => {
+      // 等 app.js（module）套用翻譯
+      const doc = frame.contentDocument;
+      const started = Date.now();
+      const poll = () => {
+        const h = doc.querySelector('[data-i18n="heading"]');
+        if (h && h.textContent && doc.querySelector('#option-list').children.length) {
+          clearTimeout(timer);
+          resolve(doc);
+        } else if (Date.now() - started > 6000) {
+          clearTimeout(timer);
+          reject(new Error('app 沒有初始化'));
+        } else {
+          setTimeout(poll, 30);
+        }
+      };
+      poll();
+    };
+    frame.src = src;
+  });
+}
+
+test('整合：?lang= 覆蓋、切換按鈕、重新整理後保留語言、內建清單跟著翻譯', async () => {
+  const KEYS = [I.LANG_STORAGE_KEY, 'lunch-roulette:v1'];
+  const saved = KEYS.map((k) => localStorage.getItem(k));
+  const frame = document.createElement('iframe');
+  frame.title = 'integration test';
+  frame.style.cssText = 'width:400px;height:300px;position:absolute;left:-9999px;';
+  document.body.append(frame);
+  try {
+    localStorage.setItem(I.LANG_STORAGE_KEY, 'zh-TW');
+    localStorage.removeItem('lunch-roulette:v1');
+
+    // 1. ?lang=en 蓋過記住的 zh-TW
+    let doc = await loadFrame(frame, 'index.html?lang=en');
+    const names = (d) => [...d.querySelectorAll('#option-list .name')].map((el) => el.firstChild.textContent);
+    eq(doc.documentElement.lang, 'en');
+    eq(doc.title, I.DICT.en.metaTitle);
+    eq(doc.querySelector('[data-i18n="heading"]').textContent, I.DICT.en.heading);
+    eq(doc.querySelector('meta[name="description"]').content, I.DICT.en.metaDescription);
+    eq(doc.querySelector('#new-option').placeholder, I.DICT.en.addPlaceholder);
+    eq(doc.querySelector('#result').textContent, I.DICT.en.resultIdle);
+    eq(doc.querySelector('[data-lang="en"]').getAttribute('aria-pressed'), 'true');
+    eq(doc.querySelector('[data-lang="zh-TW"]').getAttribute('aria-pressed'), 'false');
+    eq(names(doc), I.BUILTIN_LISTS.en.default, '預設清單是英文：');
+    ok(doc.querySelector('#wheel').getAttribute('aria-label').startsWith('Lunch wheel with 8 options'), '輪盤 aria-label');
+    ok(doc.querySelector('#option-list button').getAttribute('aria-label').includes('weight'), '權重按鈕 aria-label');
+    // 所有 data-i18n 元素都有內容
+    doc.querySelectorAll('[data-i18n]').forEach((el) => ok(el.textContent.trim(), `${el.dataset.i18n} 是空的`));
+
+    // 2. 點「中文」
+    doc.querySelector('[data-lang="zh-TW"]').click();
+    eq(doc.documentElement.lang, 'zh-Hant-TW');
+    eq(doc.title, I.DICT['zh-TW'].metaTitle);
+    eq(doc.querySelector('[data-i18n="heading"]').textContent, I.DICT['zh-TW'].heading);
+    eq(doc.querySelector('#spin-btn').textContent, I.DICT['zh-TW'].spin);
+    eq(doc.querySelector('[data-lang="zh-TW"]').getAttribute('aria-pressed'), 'true');
+    eq(names(doc), I.BUILTIN_LISTS['zh-TW'].default, '預設清單跟著翻譯：');
+    eq(localStorage.getItem(I.LANG_STORAGE_KEY), 'zh-TW');
+    eq(new URL(frame.contentWindow.location.href).searchParams.get('lang'), 'zh', '網址上的 ?lang= 同步更新：');
+
+    // 3. 使用者自己加的選項不翻譯
+    doc.querySelector('#new-option').value = '巷口麵店';
+    doc.querySelector('#add-form').requestSubmit();
+    doc.querySelector('[data-lang="en"]').click();
+    eq(names(doc), [...I.BUILTIN_LISTS['zh-TW'].default, '巷口麵店'], '改過的清單維持原樣：');
+    eq(doc.querySelector('#spin-btn').textContent, I.DICT.en.spin);
+
+    // 4. 不帶參數重新載入：記住 English
+    doc = await loadFrame(frame, 'index.html');
+    eq(doc.documentElement.lang, 'en');
+    eq(doc.querySelector('[data-i18n="tagline"]').textContent, I.DICT.en.tagline);
+
+    // 5. 切回中文再重新載入：記住中文
+    doc.querySelector('[data-lang="zh-TW"]').click();
+    doc = await loadFrame(frame, 'index.html');
+    eq(doc.documentElement.lang, 'zh-Hant-TW');
+    eq(doc.querySelector('[data-i18n="tagline"]').textContent, I.DICT['zh-TW'].tagline);
+
+    // 5b. 記住的是中文預設清單，用 ?lang=en 開啟時內建清單也換成英文
+    localStorage.removeItem('lunch-roulette:v1');
+    doc = await loadFrame(frame, 'index.html');
+    eq(names(doc), I.BUILTIN_LISTS['zh-TW'].default);
+    doc = await loadFrame(frame, 'index.html?lang=en');
+    eq(names(doc), I.BUILTIN_LISTS.en.default, '啟動時翻譯沒改過的內建清單：');
+
+    // 6. 分享連結（hash）在另一種語言開啟也能匯入
+    const shared = opts(['巷口麵店', 2], ['Tacos', 1]);
+    // （多加一個參數，避免和上一步只差 hash 而變成同頁導覽、不觸發 load）
+    doc = await loadFrame(frame, `index.html?lang=en&via=share${L.optionsToHash(shared)}`);
+    eq(doc.documentElement.lang, 'en');
+    eq(names(doc), ['巷口麵店', 'Tacos']);
+  } finally {
+    frame.remove();
+    KEYS.forEach((k, i) => (saved[i] === null ? localStorage.removeItem(k) : localStorage.setItem(k, saved[i])));
+  }
+});
+
 /* ---------- 輸出 ---------- */
+
+await runAll();
 
 const passed = results.filter((r) => r.ok).length;
 const failed = results.length - passed;

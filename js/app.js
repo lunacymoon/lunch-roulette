@@ -7,17 +7,29 @@ import {
 } from './logic.js';
 import { drawWheel, colorFor } from './wheel.js';
 import { createConfetti } from './confetti.js';
+import {
+  LANGS, LANG_STORAGE_KEY, HTML_LANG, URL_CODE, BUILTIN_LISTS, CHEER_KEYS, PRESET_LABEL_KEY,
+  detectLang, translate, translateBuiltinList, translateBuiltinName, applyTranslations,
+} from './i18n.js';
 
 const STORAGE_KEY = 'lunch-roulette:v1';
 
-const PRESETS = {
-  便當: ['雞腿便當', '排骨便當', '控肉便當', '三寶飯', '燒臘便當', '魚排便當', '咖哩飯'],
-  麵: ['牛肉麵', '乾麵', '陽春麵', '拉麵', '義大利麵', '鍋燒意麵', '涼麵', '炸醬麵'],
-  火鍋: ['麻辣鍋', '小火鍋', '涮涮鍋', '薑母鴨', '羊肉爐', '壽喜燒', '石頭火鍋'],
-  速食: ['漢堡', '炸雞', '披薩', '潛艇堡', '墨西哥捲餅', '熱狗堡'],
-  早午餐: ['蛋餅', '鬆餅', '班尼迪克蛋', '總匯三明治', '法式吐司', '蘿蔔糕', '飯糰'],
-};
-const DEFAULT_OPTIONS = ['便當', '牛肉麵', '滷肉飯', '水餃', '拉麵', '小火鍋', '自助餐', '越南河粉'];
+/* ---------- 語言 ---------- */
+
+function readStoredLang() {
+  try {
+    return localStorage.getItem(LANG_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+let lang = detectLang({
+  search: location.search,
+  stored: readStoredLang(),
+  navigatorLanguage: navigator.language,
+});
+const t = (key, vars) => translate(lang, key, vars);
 
 const $ = (id) => document.getElementById(id);
 const els = {
@@ -54,13 +66,15 @@ const darkScheme = window.matchMedia('(prefers-color-scheme: dark)');
 const confetti = createConfetti(els.confetti);
 
 const state = {
-  options: sanitizeOptions(DEFAULT_OPTIONS),
+  options: sanitizeOptions(BUILTIN_LISTS[lang].default),
   history: [],
   avoidRecent: true,
   avoidN: 3,
   rotation: 0,
   spinning: false,
   pending: null,
+  /** 結果區目前顯示的訊息（字典鍵 + 參數），切換語言時重新翻譯 */
+  message: { key: 'resultIdle', vars: {} },
 };
 
 let theme = readTheme();
@@ -132,7 +146,9 @@ function renderWheel() {
   const allowed = new Set(indices);
   const excluded = new Set();
   if (!relaxed) state.options.forEach((_, i) => { if (!allowed.has(i)) excluded.add(i); });
-  drawWheel(els.wheel, { options: state.options, rotation: state.rotation, excluded, theme });
+  drawWheel(els.wheel, {
+    options: state.options, rotation: state.rotation, excluded, theme, emptyLabel: t('wheelEmpty'),
+  });
 }
 
 function renderList() {
@@ -158,30 +174,30 @@ function renderList() {
     if (off) {
       const badge = document.createElement('span');
       badge.className = 'badge';
-      badge.textContent = '最近吃過';
+      badge.textContent = t('badgeRecent');
       name.append(' ', badge);
     }
 
     const pct = document.createElement('span');
     pct.className = 'pct';
     pct.textContent = off ? '—' : `${Math.round((probs.get(i) || 0) * 100)}%`;
-    pct.title = '抽中機率';
+    pct.title = t('pctTitle');
 
     const stepper = document.createElement('div');
     stepper.className = 'stepper';
     stepper.setAttribute('role', 'group');
-    stepper.setAttribute('aria-label', `「${o.name}」權重`);
-    const minus = makeBtn('−', `降低「${o.name}」權重（目前 ${o.weight}）`, () => setWeight(i, o.weight - 1), `w-${o.name}-dec`);
+    stepper.setAttribute('aria-label', t('weightGroup', { name: o.name }));
+    const minus = makeBtn('−', t('weightDec', { name: o.name, w: o.weight }), () => setWeight(i, o.weight - 1), `w-${o.name}-dec`);
     minus.disabled = o.weight <= MIN_WEIGHT;
     const val = document.createElement('span');
     val.className = 'weight';
     val.textContent = `×${o.weight}`;
     val.setAttribute('aria-hidden', 'true');
-    const plus = makeBtn('+', `提高「${o.name}」權重（目前 ${o.weight}）`, () => setWeight(i, o.weight + 1), `w-${o.name}-inc`);
+    const plus = makeBtn('+', t('weightInc', { name: o.name, w: o.weight }), () => setWeight(i, o.weight + 1), `w-${o.name}-inc`);
     plus.disabled = o.weight >= MAX_WEIGHT;
     stepper.append(minus, val, plus);
 
-    const del = makeBtn('✕', `刪除「${o.name}」`, () => removeOption(i), `del-${i}`);
+    const del = makeBtn('✕', t('removeOption', { name: o.name }), () => removeOption(i), `del-${i}`);
     del.classList.add('icon-btn', 'danger');
 
     li.append(swatch, name, pct, stepper, del);
@@ -191,13 +207,13 @@ function renderList() {
   els.listEmpty.hidden = n > 0;
   els.count.textContent = `${n} / ${MAX_OPTIONS}`;
   els.wheel.setAttribute('aria-label', n
-    ? `午餐輪盤，共 ${n} 個選項：${state.options.map((o) => o.name).join('、')}`
-    : '午餐輪盤（目前沒有選項）');
+    ? t('wheelAria', { n, list: state.options.map((o) => o.name).join(t('listSeparator')) })
+    : t('wheelAriaEmpty'));
 
   let hint = '';
-  if (n < 2) hint = '至少需要 2 個選項才能轉喔！';
-  else if (relaxed) hint = '最近都吃過了，這次就不排除囉。';
-  else if (indices.length < n) hint = `已排除最近吃過的 ${n - indices.length} 個選項。`;
+  if (n < 2) hint = t('hintNeedTwo');
+  else if (relaxed) hint = t('hintRelaxed');
+  else if (indices.length < n) hint = t('hintExcluded', { n: n - indices.length });
   els.hint.textContent = hint;
   els.spinBtn.setAttribute('aria-disabled', String(n < 2));
 
@@ -229,7 +245,7 @@ function renderHistory() {
       li.classList.add('is-active');
       const tag = document.createElement('span');
       tag.className = 'badge';
-      tag.textContent = '排除中';
+      tag.textContent = t('badgeExcluding');
       li.append(' ', tag);
     }
     return li;
@@ -241,7 +257,13 @@ function renderHistory() {
   els.avoidN.disabled = !state.avoidRecent;
 }
 
+function renderResult() {
+  const { key, vars } = state.message;
+  els.result.textContent = t(key, vars);
+}
+
 function renderAll() {
+  renderResult();
   renderList();
   renderHistory();
   renderWheel();
@@ -258,31 +280,31 @@ function commit() {
 function addOptions(text) {
   const names = splitInput(text);
   if (!names.length) {
-    toast('請輸入選項名稱');
+    toast(t('toastNeedName'));
     return;
   }
   const existing = new Set(state.options.map((o) => o.name));
   const fresh = names.filter((x) => !existing.has(x));
   if (!fresh.length) {
-    toast(`「${names[0]}」已經在清單裡了`);
+    toast(t('toastDuplicate', { name: names[0] }));
     return;
   }
   const room = MAX_OPTIONS - state.options.length;
   if (room <= 0) {
-    toast(`最多 ${MAX_OPTIONS} 個選項`);
+    toast(t('toastMax', { max: MAX_OPTIONS }));
     return;
   }
   state.options = sanitizeOptions([...state.options, ...fresh.slice(0, room)]);
   commit();
   const added = Math.min(fresh.length, room);
-  toast(added === 1 ? `已新增「${fresh[0]}」` : `已新增 ${added} 個選項`);
+  toast(added === 1 ? t('toastAddedOne', { name: fresh[0] }) : t('toastAddedMany', { n: added }));
 }
 
 function removeOption(i) {
   if (state.spinning) return;
   const [removed] = state.options.splice(i, 1);
   commit();
-  toast(`已刪除「${removed.name}」`);
+  toast(t('toastRemoved', { name: removed.name }));
   // 焦點移到下一個刪除鈕，沒有的話回到輸入框
   const btns = els.list.querySelectorAll('.icon-btn');
   (btns[Math.min(i, btns.length - 1)] || els.newOption).focus();
@@ -294,16 +316,18 @@ function setWeight(i, w) {
   commit();
 }
 
-function applyPreset(key) {
-  const list = PRESETS[key];
-  if (!list) return;
+function applyPreset(id) {
+  const list = BUILTIN_LISTS[lang][id];
+  if (!list || id === 'default') return;
+  const preset = t(PRESET_LABEL_KEY[id]);
+  // 任一語言的內建清單（且沒調過權重）都算「沒動過」，直接取代不用確認
   const isUntouched = state.options.length === 0
-    || [DEFAULT_OPTIONS, ...Object.values(PRESETS)].some((p) =>
-      p.length === state.options.length && p.every((name, i) => state.options[i].name === name && state.options[i].weight === 1));
-  if (!isUntouched && !window.confirm(`要用「${key}」懶人包取代目前的 ${state.options.length} 個選項嗎？`)) return;
+    || (state.options.every((o) => o.weight === 1)
+      && translateBuiltinList(state.options.map((o) => o.name), lang) !== null);
+  if (!isUntouched && !window.confirm(t('confirmPreset', { preset, n: state.options.length }))) return;
   state.options = sanitizeOptions(list);
   commit();
-  toast(`已套用「${key}」懶人包`);
+  toast(t('toastPreset', { preset }));
 }
 
 /* ---------- 轉盤 ---------- */
@@ -332,7 +356,7 @@ function setSpinning(on) {
 function spin() {
   if (state.spinning) return;
   if (state.options.length < 2) {
-    toast('至少需要 2 個選項才能轉喔！');
+    toast(t('toastNeedTwo'));
     els.newOption.focus();
     return;
   }
@@ -378,13 +402,12 @@ function spin() {
   requestAnimationFrame(frame);
 }
 
-const CHEERS = ['就決定是', '命運選中了', '今天的午餐是', '肚子說要吃'];
-
 function finish(idx) {
   const name = state.options[idx].name;
   state.pending = name;
-  const cheer = CHEERS[Math.floor(Math.random() * CHEERS.length)];
-  els.result.textContent = `🎉 ${cheer}「${name}」！`;
+  const cheer = CHEER_KEYS[Math.floor(Math.random() * CHEER_KEYS.length)];
+  state.message = { key: cheer, vars: { name } };
+  renderResult();
   els.resultActions.hidden = false;
   if (!reduceMotion.matches) {
     void els.result.offsetWidth;
@@ -400,7 +423,7 @@ function accept() {
   state.history = addToHistory(state.history, name, MAX_HISTORY);
   save();
   hideResult();
-  els.result.textContent = `✅ 已記錄：今天吃「${name}」，好好享用！`;
+  state.message = { key: 'resultAccepted', vars: { name } };
   renderAll();
   els.spinBtn.focus();
 }
@@ -408,19 +431,20 @@ function accept() {
 /* ---------- 分享 ---------- */
 
 function shareUrl() {
+  // 不帶 ?lang=：收到連結的人用自己的語言開啟。選項名稱原樣放在 hash，任何語言都能匯入
   return `${location.origin}${location.pathname}${optionsToHash(state.options)}`;
 }
 
 async function share() {
   if (!state.options.length) {
-    toast('先新增選項再分享吧！');
+    toast(t('toastShareEmpty'));
     return;
   }
   const url = shareUrl();
   const coarse = window.matchMedia('(pointer: coarse)').matches;
   if (navigator.share && coarse) {
     try {
-      await navigator.share({ title: '今天吃什麼？午餐輪盤', text: '幫我決定午餐吃什麼！', url });
+      await navigator.share({ title: t('metaTitle'), text: t('shareText'), url });
       return;
     } catch (e) {
       if (e && e.name === 'AbortError') return;
@@ -429,13 +453,13 @@ async function share() {
   try {
     await navigator.clipboard.writeText(url);
     els.shareFallback.hidden = true;
-    toast('連結已複製，貼給朋友吧！');
+    toast(t('toastCopied'));
   } catch {
     els.shareFallback.value = url;
     els.shareFallback.hidden = false;
     els.shareFallback.focus();
     els.shareFallback.select();
-    toast('無法自動複製，請手動複製下方連結');
+    toast(t('toastCopyFailed'));
   }
 }
 
@@ -463,6 +487,14 @@ els.addForm.addEventListener('submit', (e) => {
   els.newOption.focus();
 });
 
+document.querySelectorAll('[data-lang]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    if (btn.dataset.lang === lang) return;
+    setLang(btn.dataset.lang);
+    toast(t('toastLang'));
+  });
+});
+
 document.querySelectorAll('[data-preset]').forEach((btn) => {
   btn.addEventListener('click', () => applyPreset(btn.dataset.preset));
 });
@@ -471,10 +503,10 @@ els.shareBtn.addEventListener('click', share);
 
 els.clearBtn.addEventListener('click', () => {
   if (!state.options.length) return;
-  if (!window.confirm(`確定要清空全部 ${state.options.length} 個選項嗎？`)) return;
+  if (!window.confirm(t('confirmClear', { n: state.options.length }))) return;
   state.options = [];
   commit();
-  toast('已清空選項');
+  toast(t('toastCleared'));
   els.newOption.focus();
 });
 
@@ -490,17 +522,17 @@ els.avoidN.addEventListener('change', () => {
 
 els.clearHistory.addEventListener('click', () => {
   if (!state.history.length) return;
-  if (!window.confirm('確定要清除所有「最近吃過」紀錄嗎？')) return;
+  if (!window.confirm(t('confirmClearHistory'))) return;
   state.history = [];
   commit();
-  toast('已清除紀錄');
+  toast(t('toastHistoryCleared'));
 });
 
 window.addEventListener('hashchange', () => {
   if (importFromHash()) {
     hideResult();
     renderAll();
-    toast(`已載入分享的轉盤（${state.options.length} 個選項）`);
+    toast(t('toastImported', { n: state.options.length }));
   }
 });
 
@@ -511,9 +543,70 @@ darkScheme.addEventListener('change', () => {
 
 new ResizeObserver(() => renderWheel()).observe(els.wrap);
 
+/* ---------- 語言切換 ---------- */
+
+/** 把靜態文字、<html lang>、title / meta 與語言按鈕狀態套用為目前語言。 */
+function applyLangToDocument() {
+  document.documentElement.lang = HTML_LANG[lang];
+  applyTranslations(document, lang);
+  document.querySelectorAll('[data-lang]').forEach((btn) => {
+    btn.setAttribute('aria-pressed', String(btn.dataset.lang === lang));
+  });
+}
+
+function setLang(next) {
+  if (!LANGS.includes(next) || next === lang) return;
+  lang = next;
+  try {
+    localStorage.setItem(LANG_STORAGE_KEY, lang);
+  } catch {
+    /* 忽略 */
+  }
+  // 網址上有 ?lang= 時同步更新，否則重新整理會被舊參數蓋掉
+  const url = new URL(location.href);
+  if (url.searchParams.has('lang')) {
+    url.searchParams.set('lang', URL_CODE[lang]);
+    window.history.replaceState(null, '', url);
+  }
+  localizeBuiltinOptions();
+  applyLangToDocument();
+  renderAll();
+}
+
+/**
+ * 內建建議清單（預設清單 / 懶人包，沒被改過）換成目前語言；
+ * 使用者自己輸入或改過的清單維持原樣。
+ */
+function localizeBuiltinOptions() {
+  const translated = translateBuiltinList(state.options.map((o) => o.name), lang);
+  if (!translated || translated.every((name, i) => name === state.options[i].name)) return;
+  state.options = sanitizeOptions(translated.map((name, i) => ({ name, weight: state.options[i].weight })));
+  state.history = state.history.map((name) => translateBuiltinName(name, lang));
+  if (state.pending) state.pending = translateBuiltinName(state.pending, lang);
+  if (state.message.vars.name) {
+    state.message = { ...state.message, vars: { name: translateBuiltinName(state.message.vars.name, lang) } };
+  }
+  save();
+}
+
+/* ---------- 離線（PWA） ---------- */
+
+function registerServiceWorker() {
+  if (!('serviceWorker' in navigator) || !window.isSecureContext) return;
+  // 相對路徑：在 GitHub Pages 的 /lunch-roulette/ 底下 scope 也會是 /lunch-roulette/
+  navigator.serviceWorker.register('sw.js').catch(() => {
+    /* 不支援或被封鎖時照常使用，只是不能離線 */
+  });
+}
+
 /* ---------- 啟動 ---------- */
 
 load();
 const imported = importFromHash();
+// 例如上次用中文、這次用 ?lang=en 開啟：沒改過的內建清單跟著換語言（分享連結匯入的清單照原樣）
+if (!imported) localizeBuiltinOptions();
+applyLangToDocument();
 renderAll();
-if (imported) toast(`已載入分享的轉盤（${state.options.length} 個選項）`);
+if (imported) toast(t('toastImported', { n: state.options.length }));
+if (document.readyState === 'complete') registerServiceWorker();
+else window.addEventListener('load', registerServiceWorker, { once: true });
